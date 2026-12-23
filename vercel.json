@@ -1,0 +1,11 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "rewrites": [
+    {
+      "source": "/((?!assets/|src/assets/|logo-104-clean\\.png|favicon-104\\.png).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

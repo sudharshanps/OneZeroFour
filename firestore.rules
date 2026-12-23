@@ -1,0 +1,397 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == '727724eucy106@skcet.ac.in';
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == '727724eucy106@skcet.ac.in'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Artisan Bread',
+        'Sourdough',
+        'Cakes',
+        'Chocolate Desserts',
+        'Croissants',
+        'Viennoiserie',
+        'Cookies and Brownies',
+        'Cheesecakes',
+        'Seasonal Specials',
+        'Weekend Specials',
+        'Cakes & Desserts',
+        'Special Collections'
+      ];
+    }
+
+    function isValidAvailability(avail) {
+      return avail in ['available', 'limited', 'enquiry', 'sold_out'];
+    }
+
+    function isValidOrderStatus(st) {
+      return st in ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'completed', 'cancelled'];
+    }
+
+    function isValidPaymentStatus(st) {
+      return st in ['unpaid', 'pending_enquiry', 'paid', 'refunded'];
+    }
+
+    function isValidImageUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 500
+        && (url.matches('^/[^\\s]*$') || url.matches('^https://[^\\s]+$'));
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'description', 'category', 'imageUrl', 'availability', 'featured', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'description', 'editorialNote', 'category', 'price',
+          'imageUrl', 'availability', 'featured', 'craftDetail', 'pairing',
+          'sizes', 'sortOrder', 'isFreshDrop', 'dropLabel', 'stockQuantity',
+          'lowStockThreshold', 'ingredients', 'allergens', 'demoContent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 400
+        && isValidOptionalString(data, 'editorialNote', 800)
+        && isValidCategory(data.category)
+        && isValidOptionalNumber(data, 'price', 0, 100000)
+        && isValidImageUrl(data.imageUrl)
+        && isValidAvailability(data.availability)
+        && data.featured is bool
+        && isValidOptionalString(data, 'craftDetail', 240)
+        && isValidOptionalString(data, 'pairing', 240)
+        && isValidOptionalString(data, 'dropLabel', 60)
+        && isValidOptionalString(data, 'ingredients', 500)
+        && isValidOptionalString(data, 'allergens', 300)
+        && isValidOptionalBool(data, 'isFreshDrop')
+        && isValidOptionalBool(data, 'demoContent')
+        && isValidOptionalNumber(data, 'stockQuantity', 0, 10000)
+        && isValidOptionalNumber(data, 'lowStockThreshold', 0, 1000)
+        && (!('sizes' in data) || (
+          data.sizes is list
+          && data.sizes.size() <= 6
+          && (data.sizes.size() == 0 || (data.sizes[0] is string && data.sizes[0].size() <= 60))
+        ))
+        && isValidOptionalNumber(data, 'sortOrder', 0, 10000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'customerName', 'customerPhone', 'pickupDate',
+          'itemsSummary', 'orderItems', 'hasEnquiryItems', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'customerUid', 'customerName', 'customerPhone', 'pickupDate',
+          'itemsSummary', 'orderItems', 'specialNotes', 'internalNotes',
+          'totalAmount', 'hasEnquiryItems', 'status', 'paymentStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'orderNumber', 40)
+        && isValidOptionalString(data, 'customerUid', 128)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 25
+        && data.pickupDate is string && data.pickupDate.size() >= 8 && data.pickupDate.size() <= 30
+        && data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 1200
+        && data.orderItems is list && data.orderItems.size() >= 1 && data.orderItems.size() <= 25
+        && data.orderItems[0] is map
+        && isValidOptionalString(data, 'specialNotes', 800)
+        && isValidOptionalString(data, 'internalNotes', 800)
+        && isValidOptionalNumber(data, 'totalAmount', 0, 1000000)
+        && data.hasEnquiryItems is bool
+        && isValidOrderStatus(data.status)
+        && (!('paymentStatus' in data) || isValidPaymentStatus(data.paymentStatus))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'customerName', 'customerPhone', 'enquiryType',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'customerName', 'customerPhone', 'enquiryType',
+          'cakeType', 'preferredSize', 'pickupDate',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 25
+        && data.enquiryType in ['custom_cake', 'general', 'wholesale']
+        && isValidOptionalString(data, 'cakeType', 120)
+        && isValidOptionalString(data, 'preferredSize', 100)
+        && isValidOptionalString(data, 'pickupDate', 30)
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1200
+        && data.status in ['pending', 'contacted', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCakeEnquiry(data) {
+      return data.keys().hasAll([
+          'customerName', 'customerPhone', 'cakeType', 'size', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'customerUid', 'customerName', 'customerPhone', 'cakeType', 'flavour', 'size',
+          'layers', 'frosting', 'chocolatePreference', 'decorationStyle', 'customMessage',
+          'referenceImageNote', 'pickupDate', 'specialInstructions', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'customerUid', 128)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 25
+        && data.cakeType is string && data.cakeType.size() >= 1 && data.cakeType.size() <= 120
+        && isValidOptionalString(data, 'flavour', 120)
+        && data.size is string && data.size.size() >= 1 && data.size.size() <= 100
+        && isValidOptionalString(data, 'layers', 80)
+        && isValidOptionalString(data, 'frosting', 120)
+        && isValidOptionalString(data, 'chocolatePreference', 120)
+        && isValidOptionalString(data, 'decorationStyle', 120)
+        && isValidOptionalString(data, 'customMessage', 240)
+        && isValidOptionalString(data, 'referenceImageNote', 300)
+        && isValidOptionalString(data, 'pickupDate', 30)
+        && isValidOptionalString(data, 'specialInstructions', 1000)
+        && data.status in ['pending', 'reviewing', 'quoted', 'confirmed', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'customerName', 'rating', 'reviewText', 'approvalStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'customerUid', 'customerName', 'productId', 'productName',
+          'rating', 'reviewText', 'approvalStatus', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'customerUid', 128)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+        && isValidOptionalString(data, 'productId', 128)
+        && isValidOptionalString(data, 'productName', 120)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.reviewText is string && data.reviewText.size() >= 8 && data.reviewText.size() <= 600
+        && data.approvalStatus in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.role in ['admin', 'owner']
+        && data.createdAt is timestamp;
+    }
+
+    // Products: Public read for storefront catalogue, verified admin only for writes
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'editorialNote', 'category', 'price',
+          'imageUrl', 'availability', 'featured', 'craftDetail', 'pairing',
+          'sizes', 'sortOrder', 'isFreshDrop', 'dropLabel', 'stockQuantity',
+          'lowStockThreshold', 'ingredients', 'allergens', 'demoContent', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Orders: Guest or authenticated create (always pending, payment pending/unpaid);
+    // Customers can read ONLY their own orders; Admins can read/update/delete all.
+    match /orders/{orderId} {
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'pending'
+        && (!('paymentStatus' in incoming()) || incoming().paymentStatus in ['pending_enquiry', 'unpaid'])
+        && (!('customerUid' in incoming()) || incoming().customerUid == null || (isSignedIn() && incoming().customerUid == request.auth.uid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid);
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'paymentStatus', 'specialNotes', 'internalNotes', 'totalAmount', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // General enquiries: Customers create pending; ONLY admins read/list/update/delete
+    match /enquiries/{enquiryId} {
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow get: if isAdmin() && isValidId(enquiryId);
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        && isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'message', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(enquiryId);
+    }
+
+    // Custom cake enquiries: Guest or authenticated create (always pending); admin manage
+    match /cake_enquiries/{cakeId} {
+      allow create: if isValidId(cakeId)
+        && isValidCakeEnquiry(incoming())
+        && incoming().status == 'pending'
+        && (!('customerUid' in incoming()) || incoming().customerUid == null || (isSignedIn() && incoming().customerUid == request.auth.uid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow get: if isValidId(cakeId) && (isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid));
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        && isValidId(cakeId)
+        && isValidCakeEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'specialInstructions', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(cakeId);
+    }
+
+    // Reviews: Public reads ONLY approved reviews; anyone creates pending; admin moderates
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (isAdmin() || resource.data.approvalStatus == 'approved');
+      allow list: if isAdmin() || resource.data.approvalStatus == 'approved';
+      allow create: if isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().approvalStatus == 'pending'
+        && (!('customerUid' in incoming()) || incoming().customerUid == null || (isSignedIn() && incoming().customerUid == request.auth.uid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // Customer profiles & favourites: strict owner isolation (no role escalation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId
+        && incoming().keys().hasOnly(['fullName', 'phone', 'email', 'updatedAt', 'createdAt']);
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'updatedAt']);
+
+      match /favourites/{productId} {
+        allow read, write: if isSignedIn() && isValidId(userId) && isValidId(productId) && request.auth.uid == userId;
+      }
+    }
+
+    // Loyalty accounts & logs: Customers can read ONLY their own; ONLY admins write
+    match /loyalty_accounts/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /loyalty_transactions/{txId} {
+      allow get: if isValidId(txId) && (isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid);
+      allow create, update, delete: if isAdmin() && isValidId(txId);
+    }
+
+    // Inventory audit logs: strictly admin only
+    match /inventory_logs/{logId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    // Promotions & Storefront settings: public read, admin write
+    match /promotions/{promoId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && isValidId(promoId);
+    }
+
+    match /settings/{settingId} {
+      allow read: if settingId == 'storefront' || isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Admins registry: Strictly controlled by verified owner email
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isVerifiedAdminEmail());
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isVerifiedAdminEmail()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedAdminEmail()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isVerifiedAdminEmail() && isValidId(adminUid);
+    }
+  }
+}

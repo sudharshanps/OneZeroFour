@@ -1,0 +1,288 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Artisan bakery product displayed in the OneZeroFour catalogue.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the bakery item."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Short editorial summary of the product."
+        },
+        "editorialNote": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Extended tasting and craft description for the detail modal."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Artisan Bread",
+            "Cakes & Desserts",
+            "Viennoiserie",
+            "Special Collections"
+          ],
+          "description": "Catalogue category."
+        },
+        "price": {
+          "type": "number",
+          "description": "Optional owner-configured price in INR. Null/omitted means enquire for price."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Product image path or HTTPS URL."
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "available",
+            "limited",
+            "enquiry",
+            "sold_out"
+          ],
+          "description": "Availability status controlled by the owner."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the item is featured."
+        },
+        "craftDetail": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short craft note."
+        },
+        "pairing": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Serving suggestion."
+        },
+        "sizes": {
+          "type": "array",
+          "description": "Optional list of up to 6 size labels."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Manual display ordering."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "category",
+        "imageUrl",
+        "availability",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer pre-order enquiry record pending bakery confirmation.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 25
+        },
+        "pickupDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 30
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "orderItems": {
+          "type": "array",
+          "description": "Bounded list of up to 25 ordered line items."
+        },
+        "specialNotes": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Subtotal of items with configured prices."
+        },
+        "hasEnquiryItems": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "confirmed",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerName",
+        "customerPhone",
+        "pickupDate",
+        "itemsSummary",
+        "orderItems",
+        "hasEnquiryItems",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Custom cake or general bakery enquiry.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 25
+        },
+        "enquiryType": {
+          "type": "string",
+          "enum": [
+            "custom_cake",
+            "general",
+            "wholesale"
+          ]
+        },
+        "cakeType": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "preferredSize": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "pickupDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "contacted",
+            "closed"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerName",
+        "customerPhone",
+        "enquiryType",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized bakery administrator document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin",
+            "owner"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "role",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Publicly readable bakery catalogue; admin-only writes."
+    },
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Customer pre-order submissions; strictly admin-only reads and updates."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": {
+        "$ref": "#/entities/Enquiry"
+      },
+      "description": "Custom cake and general customer enquiries; strictly admin-only reads and updates."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Authorized administrator registry keyed by Firebase UID."
+    }
+  }
+}

@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+coverage/
+server.js
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+service-account*.json
+
+# Local caches & tooling
+.vercel/
+.netlify/
+.DS_Store
+*.log
+npm-debug.log*
+yarn-error.log*
+.aistudio/

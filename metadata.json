@@ -1,0 +1,6 @@
+{
+  "name": "OneZeroFour — Artisan Sourdough Bakery",
+  "description": "Naturally leavened, slowly fermented small-batch artisan sourdough bakery in Pondicherry, India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
